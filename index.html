@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="号車案内">
+  <title>山手線 エレベーター号車案内</title>
+  <link rel="manifest" href="manifest.json">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Yu Gothic', sans-serif;
+      background: #f0f2f0;
+      min-height: 100vh;
+      color: #222;
+    }
+
+    header {
+      background: #80C241;
+      color: white;
+      padding: env(safe-area-inset-top, 44px) 20px 20px;
+      text-align: center;
+    }
+    header h1 { font-size: 18px; font-weight: 700; letter-spacing: 0.02em; }
+    header p { font-size: 12px; opacity: 0.85; margin-top: 4px; }
+
+    .direction-wrap {
+      padding: 14px 16px 0;
+    }
+    .direction-tabs {
+      display: flex;
+      background: white;
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    }
+    .direction-tab {
+      flex: 1;
+      padding: 12px 8px;
+      text-align: center;
+      cursor: pointer;
+      font-size: 15px;
+      font-weight: 700;
+      color: #aaa;
+      border: none;
+      background: transparent;
+      transition: background 0.2s, color 0.2s;
+      line-height: 1.3;
+    }
+    .direction-tab.active {
+      background: #80C241;
+      color: white;
+      border-radius: 12px;
+    }
+    .direction-sub {
+      font-size: 10px;
+      font-weight: 400;
+      margin-top: 3px;
+      opacity: 0.8;
+    }
+
+    .section-title {
+      padding: 14px 16px 8px;
+      font-size: 12px;
+      color: #888;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+    }
+
+    .station-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      padding: 0 16px;
+      padding-bottom: calc(env(safe-area-inset-bottom, 20px) + 20px);
+    }
+
+    .station-btn {
+      background: white;
+      border: none;
+      border-radius: 12px;
+      padding: 14px 6px;
+      text-align: center;
+      cursor: pointer;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.07);
+      transition: transform 0.12s, background 0.12s;
+    }
+    .station-btn:active {
+      transform: scale(0.93);
+      background: #f0f8e6;
+    }
+    .station-name { font-size: 14px; font-weight: 600; }
+    .station-id { font-size: 10px; color: #bbb; margin-top: 2px; }
+
+    /* Modal */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.45);
+      z-index: 200;
+      align-items: flex-end;
+    }
+    .modal-overlay.show { display: flex; }
+
+    .result-card {
+      background: white;
+      border-radius: 24px 24px 0 0;
+      padding: 20px 24px;
+      padding-bottom: calc(env(safe-area-inset-bottom, 16px) + 16px);
+      width: 100%;
+      animation: slideUp 0.28s ease;
+    }
+    @keyframes slideUp {
+      from { transform: translateY(100%); opacity: 0; }
+      to   { transform: translateY(0);   opacity: 1; }
+    }
+
+    .handle {
+      width: 40px; height: 4px;
+      background: #e0e0e0; border-radius: 2px;
+      margin: 0 auto 18px;
+    }
+
+    .result-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+    .result-station-name { font-size: 20px; font-weight: 700; }
+    .direction-badge {
+      background: #80C241;
+      color: white;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 20px;
+    }
+
+    .result-body { text-align: center; padding: 8px 0 20px; }
+
+    /* single car */
+    .single-car .car-number {
+      font-size: 80px;
+      font-weight: 800;
+      color: #80C241;
+      line-height: 1;
+    }
+    .single-car .car-label { font-size: 24px; color: #444; margin-top: 2px; }
+    .single-car .door-pos {
+      font-size: 15px; color: #888;
+      background: #f5f5f5;
+      display: inline-block;
+      padding: 4px 14px;
+      border-radius: 20px;
+      margin-top: 10px;
+    }
+
+    /* multiple cars */
+    .multi-cars {
+      display: flex;
+      gap: 14px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+    .car-chip {
+      border: 2.5px solid #80C241;
+      border-radius: 16px;
+      padding: 16px 18px;
+      min-width: 110px;
+      text-align: center;
+    }
+    .car-chip .car-number { font-size: 52px; font-weight: 800; color: #80C241; line-height: 1; }
+    .car-chip .car-label { font-size: 16px; color: #444; }
+    .car-chip .door-pos { font-size: 12px; color: #999; margin-top: 6px; }
+
+    .note {
+      font-size: 11px;
+      color: #aaa;
+      text-align: center;
+      margin-bottom: 16px;
+    }
+
+    .close-btn {
+      width: 100%;
+      background: #f2f2f2;
+      border: none;
+      border-radius: 14px;
+      padding: 15px;
+      font-size: 16px;
+      font-weight: 600;
+      color: #555;
+      cursor: pointer;
+    }
+    .close-btn:active { background: #e5e5e5; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>山手線 エレベーター号車案内</h1>
+    <p>降りたい駅を選ぶと、乗るべき号車をお知らせします</p>
+  </header>
+
+  <div class="direction-wrap">
+    <div class="direction-tabs">
+      <button class="direction-tab active" id="tab-out" onclick="setDirection('out')">
+        外回り
+        <div class="direction-sub">渋谷・新宿・池袋方面</div>
+      </button>
+      <button class="direction-tab" id="tab-in" onclick="setDirection('in')">
+        内回り
+        <div class="direction-sub">東京・上野・秋葉原方面</div>
+      </button>
+    </div>
+  </div>
+
+  <p class="section-title">降車駅を選択</p>
+
+  <div class="station-grid" id="station-grid"></div>
+
+  <div class="modal-overlay" id="modal" onclick="onOverlayClick(event)">
+    <div class="result-card">
+      <div class="handle"></div>
+      <div class="result-header">
+        <span class="result-station-name" id="res-name"></span>
+        <span class="direction-badge" id="res-dir"></span>
+      </div>
+      <div class="result-body" id="res-body"></div>
+      <p class="note">※ 号車番号はホームの案内標識でご確認ください</p>
+      <button class="close-btn" onclick="closeModal()">閉じる</button>
+    </div>
+  </div>
+
+  <script>
+    const STATIONS = [
+      { id:"JY01", name:"東京",        out:[{c:1,d:"後方"},{c:9,d:"中方"}], in:[{c:9,d:"前方"},{c:2,d:"中方"}] },
+      { id:"JY02", name:"神田",        out:[{c:5,d:"中方"}],               in:[{c:10,d:"中方"},{c:3,d:"中方"}] },
+      { id:"JY03", name:"秋葉原",      out:[{c:6,d:"中方"}],               in:[{c:4,d:"前方"}] },
+      { id:"JY04", name:"御徒町",      out:[{c:3,d:"後方"},{c:6,d:"後方"}], in:[{c:7,d:"中方"},{c:4,d:"後方"}] },
+      { id:"JY05", name:"上野",        out:[{c:8,d:"後方"}],               in:[{c:9,d:"中方"}] },
+      { id:"JY06", name:"鶯谷",        out:[{c:1,d:"前方"}],               in:[{c:2,d:"後方"}] },
+      { id:"JY07", name:"日暮里",      out:[{c:6,d:"中方"},{c:9,d:"前方"}], in:[{c:11,d:"中方"},{c:9,d:"後方"}] },
+      { id:"JY08", name:"西日暮里",    out:[{c:4,d:"中方"}],               in:[{c:4,d:"中方"}] },
+      { id:"JY09", name:"田端",        out:[{c:11,d:"後方"}],              in:[{c:11,d:"前方"}] },
+      { id:"JY10", name:"駒込",        out:[{c:11,d:"前方"}],              in:[{c:11,d:"中方"}] },
+      { id:"JY11", name:"巣鴨",        out:[{c:8,d:"前方"}],               in:[{c:7,d:"前方"}] },
+      { id:"JY12", name:"大塚",        out:[{c:5,d:""}],                   in:[{c:5,d:"後方"}] },
+      { id:"JY13", name:"池袋",        out:[{c:7,d:"中方"}],               in:[{c:9,d:"後方"}] },
+      { id:"JY14", name:"目白",        out:[{c:1,d:"前方"}],               in:[{c:1,d:"後方"}] },
+      { id:"JY15", name:"高田馬場",    out:[{c:5,d:"中方"}],               in:[{c:5,d:""}] },
+      { id:"JY16", name:"新大久保",    out:[{c:5,d:""}],                   in:[{c:5,d:"後方"}] },
+      { id:"JY17", name:"新宿",        out:[{c:4,d:"前方"}],               in:[{c:11,d:"前方"}] },
+      { id:"JY18", name:"代々木",      out:[{c:9,d:"中方"}],               in:[{c:9,d:"中方"}] },
+      { id:"JY19", name:"原宿",        out:[{c:10,d:"前方"}],              in:[{c:6,d:"後方"}] },
+      { id:"JY20", name:"渋谷",        out:[{c:8,d:"中方"}],               in:[{c:8,d:"中方"}] },
+      { id:"JY21", name:"恵比寿",      out:[{c:4,d:"前方"}],               in:[{c:4,d:"中方"}] },
+      { id:"JY22", name:"目黒",        out:[{c:6,d:"前方"}],               in:[{c:5,d:"中方"}] },
+      { id:"JY23", name:"五反田",      out:[{c:8,d:"中方"}],               in:[{c:8,d:"中方"}] },
+      { id:"JY24", name:"大崎",        out:[{c:9,d:"中方"}],               in:[{c:7,d:"中方"}] },
+      { id:"JY25", name:"品川",        out:[{c:4,d:"前方"}],               in:[{c:5,d:""}] },
+      { id:"JY26", name:"高輪ゲートウェイ", out:[{c:4,d:"後方"},{c:8,d:"前方"}], in:[{c:8,d:"後方"},{c:4,d:"前方"}] },
+      { id:"JY27", name:"田町",        out:[{c:3,d:"後方"}],               in:[{c:5,d:"後方"}] },
+      { id:"JY28", name:"浜松町",      out:[{c:9,d:"前方"}],               in:[{c:9,d:"中方"}] },
+      { id:"JY29", name:"新橋",        out:[{c:5,d:"中方"}],               in:[{c:5,d:"後方"}] },
+      { id:"JY30", name:"有楽町",      out:[{c:6,d:"中方"}],               in:[{c:7,d:"中方"}] },
+    ];
+
+    let dir = 'out';
+
+    function setDirection(d) {
+      dir = d;
+      document.getElementById('tab-out').className = 'direction-tab' + (d === 'out' ? ' active' : '');
+      document.getElementById('tab-in').className  = 'direction-tab' + (d === 'in'  ? ' active' : '');
+    }
+
+    function showResult(s) {
+      const cars = dir === 'out' ? s.out : s.in;
+      document.getElementById('res-name').textContent = s.name + '駅';
+      document.getElementById('res-dir').textContent  = dir === 'out' ? '外回り' : '内回り';
+
+      const body = document.getElementById('res-body');
+      if (cars.length === 1) {
+        const {c, d} = cars[0];
+        body.innerHTML = `<div class="single-car">
+          <div class="car-number">${c}</div>
+          <div class="car-label">号車</div>
+          ${d ? `<div class="door-pos">${d}のドア付近</div>` : ''}
+        </div>`;
+      } else {
+        const chips = cars.map(({c,d}) => `
+          <div class="car-chip">
+            <div class="car-number">${c}</div>
+            <div class="car-label">号車</div>
+            ${d ? `<div class="door-pos">${d}のドア</div>` : ''}
+          </div>`).join('');
+        body.innerHTML = `<div class="multi-cars">${chips}</div>`;
+      }
+      document.getElementById('modal').classList.add('show');
+    }
+
+    function onOverlayClick(e) {
+      if (e.target === document.getElementById('modal')) closeModal();
+    }
+    function closeModal() {
+      document.getElementById('modal').classList.remove('show');
+    }
+
+    // Build grid
+    const grid = document.getElementById('station-grid');
+    STATIONS.forEach(s => {
+      const btn = document.createElement('button');
+      btn.className = 'station-btn';
+      btn.innerHTML = `<div class="station-name">${s.name}</div><div class="station-id">${s.id}</div>`;
+      btn.onclick = () => showResult(s);
+      grid.appendChild(btn);
+    });
+
+    // Register service worker
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    }
+  </script>
+</body>
+</html>
